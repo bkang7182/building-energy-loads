@@ -38,20 +38,54 @@ function fit(training) {
 }
 
 const totals = { neighbors: [0, 0], baseline: [0, 0] };
+const folds = [];
 for (const shape of shapes) {
+  const heldOut = rows.filter(row => row.shape === shape);
+  const gain = [0, 0];
   const training = rows.filter(row => row.shape !== shape);
   const predict = fit(training);
   const baseline = [average(training, 0), average(training, 1)];
-  for (const row of rows.filter(row => row.shape === shape)) {
+  for (const row of heldOut) {
     const prediction = predict(row.x);
     for (const target of [0, 1]) {
+      gain[target] += Math.abs(row.y[target] - baseline[target]) - Math.abs(row.y[target] - prediction[target]);
       totals.neighbors[target] += Math.abs(row.y[target] - prediction[target]);
       totals.baseline[target] += Math.abs(row.y[target] - baseline[target]);
     }
   }
+  folds.push({ gain, size: heldOut.length });
 }
 console.log('Pooled leave-one-shape-out mean absolute error');
 for (const [model, errors] of Object.entries(totals)) {
   const [heat, cool] = errors.map(total => (total / rows.length).toFixed(3));
   console.log(model + ': heating ' + heat + ', cooling ' + cool);
+}
+
+if (process.argv.includes('--monte-carlo')) {
+  // Park-Miller generator with a fixed seed for reproducible resampling.
+  let state = 2026;
+  function sampleFold() {
+    state = (state * 16807) % 2147483647;
+    return folds[Math.floor((state - 1) / 2147483646 * folds.length)];
+  }
+
+  const draws = [[], []];
+  for (let trial = 0; trial < 10000; trial++) {
+    const gain = [0, 0];
+    let count = 0;
+    for (let i = 0; i < folds.length; i++) {
+      const fold = sampleFold();
+      count += fold.size;
+      gain[0] += fold.gain[0];
+      gain[1] += fold.gain[1];
+    }
+    draws.forEach((values, target) => values.push(gain[target] / count));
+  }
+
+  console.log('Central 95% bootstrap range for MAE reduction (baseline minus model)');
+  draws.forEach((values, target) => {
+    values.sort((a, b) => a - b);
+    const percentile = p => values[Math.ceil(p * values.length) - 1].toFixed(3);
+    console.log(['heating', 'cooling'][target] + ': ' + percentile(0.025) + ' to ' + percentile(0.975));
+  });
 }
