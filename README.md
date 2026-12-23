@@ -19,6 +19,17 @@ Mean absolute error (MAE) measures the average absolute difference from the simu
 
 The results describe generalization across the study's simulated geometries. Performance on metered buildings or other climates requires separate validation.
 
+## Monte Carlo analysis
+
+Run `node evaluate.mjs --monte-carlo` to repeat the paired cluster bootstrap (10,000 draws, seed 2026). Each draw samples 12 shapes with replacement, keeps all variants of each sampled shape together, and measures the baseline MAE minus the model MAE on the same sampled rows. Positive differences favor the model.
+
+| Target | Observed MAE reduction | Central 95% of resampled reductions |
+| --- | ---: | ---: |
+| Heating | 6.951 | 4.359–8.989 |
+| Cooling | 6.194 | 3.549–8.326 |
+
+Predictions stay fixed across draws. The range describes sensitivity to the mix of the 12 observed geometries. It does not quantify training variability or error on real buildings.
+
 ## Data
 
 Athanasios Tsanas and Angeliki Xifara, [Energy Efficiency dataset, UCI Machine Learning Repository](https://doi.org/10.24432/C51307), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The included numeric data comes from this [CSV transcription](https://github.com/DS505402428/Energy_Efficiency/blob/main/ENB2012_data.csv), with normalized text encoding and line endings. X1–X8 are relative compactness, surface area, wall area, roof area, overall height, orientation, glazing area and glazing area distribution. Y1 and Y2 are heating and cooling load.
